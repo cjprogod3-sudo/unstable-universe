@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <script>/* show "Who's watching?" before the first paint (once per visit, not for shared video links) */(function(){try{var off=JSON.parse(localStorage.getItem('uux-who-off'));if(off!==true&&!sessionStorage.getItem('uux-who-picked')&&!/[?&]v=/.test(location.search))document.documentElement.classList.add('who-pending');}catch(e){}})();</script>
+  <script>/* inside the iPhone/iPad app (its web view adds "UUXApp" to the user agent) */if(/UUXApp\//.test(navigator.userAgent))document.documentElement.classList.add('in-app');</script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="description" content="Unstable Universe Experience: watch every Unstable Universe video in order, track your progress, and sync it across devices. An unofficial fan site." />
   <meta name="theme-color" content="#0b1330" />

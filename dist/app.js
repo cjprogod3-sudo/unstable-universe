@@ -3286,7 +3286,8 @@ function renderVault() {
    ========================================================================== */
 let installPrompt = null;
 const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const inApp = () => /UUXApp\//.test(navigator.userAgent); // the iPhone/iPad app
+const isStandalone = () => inApp() || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 window.addEventListener('beforeinstallprompt', event => { event.preventDefault(); installPrompt = event; renderAppPanel(); });
 window.addEventListener('appinstalled', () => { installPrompt = null; toast('Installed! Open Unstable UX from your home screen or apps.'); renderAppPanel(); });
 async function installApp() {

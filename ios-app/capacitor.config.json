@@ -1,0 +1,19 @@
+{
+  "appId": "com.cjprogod3.unstableux",
+  "appName": "Unstable UX",
+  "webDir": "www",
+  "backgroundColor": "#060a12",
+  "appendUserAgent": "UUXApp/1",
+  "server": {
+    "url": "https://unstable-universe.cjprogod3.workers.dev/?source=ios-app",
+    "errorPath": "offline.html",
+    "allowNavigation": ["unstable-universe.cjprogod3.workers.dev"]
+  },
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#060a12",
+    "allowsLinkPreview": false,
+    "scrollEnabled": true,
+    "limitsNavigationsToAppBoundDomains": false
+  }
+}

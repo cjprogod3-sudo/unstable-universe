@@ -1,0 +1,12 @@
+{
+  "name": "unstable-ux-ios",
+  "private": true,
+  "description": "Unstable UX as an iPhone and iPad app (Capacitor). Built by .github/workflows/ios.yml on a GitHub Mac.",
+  "dependencies": {
+    "@capacitor/core": "^8.3.8",
+    "@capacitor/ios": "^8.3.8"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.3.8"
+  }
+}
