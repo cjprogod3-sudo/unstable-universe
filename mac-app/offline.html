@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Unstable UX</title>
+<style>
+  html,body{margin:0;height:100%;background:#060a12;color:#e8ecf6;font:16px/1.45 -apple-system,system-ui,sans-serif}
+  body{display:grid;place-items:center;padding:env(safe-area-inset-top) 24px env(safe-area-inset-bottom);box-sizing:border-box;text-align:center;
+    background:radial-gradient(60% 40% at 50% 0%,rgba(124,92,255,.28),transparent 70%),#060a12}
+  img{width:88px;height:88px;border-radius:22px;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+  h1{font-size:22px;margin:18px 0 6px} p{margin:0 0 22px;color:#9aa4bd;max-width:320px}
+  button{font:600 16px -apple-system,system-ui,sans-serif;color:#fff;background:linear-gradient(180deg,#8b6cff,#6a4cf0);border:0;border-radius:999px;padding:12px 28px}
+</style></head>
+<body><main>
+  <img src="icon.png" alt="">
+  <h1>You're offline</h1>
+  <p>Unstable UX needs the internet to load your videos and progress. Connect to Wi-Fi or data, then try again.</p>
+  <button onclick="location.replace('https://unstable-universe.cjprogod3.workers.dev/?source=mac-app')">Try again</button>
+</main>
+<script>addEventListener('online',()=>location.replace('https://unstable-universe.cjprogod3.workers.dev/?source=mac-app'));</script>
+</body></html>

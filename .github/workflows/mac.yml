@@ -1,0 +1,77 @@
+# Builds the Mac app (mac-app/) on a GitHub Mac and publishes "Unstable UX.dmg".
+# Runs when the Mac app's files change, or by hand: Actions tab > "Mac app" > Run workflow.
+name: Mac app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, claude/ios-app]
+    paths: ['mac-app/**', '.github/workflows/mac.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mac-app
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mac-app
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use the newest Xcode on the runner
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE"
+          swiftc --version
+
+      - name: Build the app (Apple silicon + Intel)
+        run: |
+          APP="build/Unstable UX.app"
+          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+          for ARCH in arm64 x86_64; do
+            swiftc -O -target $ARCH-apple-macos12.3 main.swift -o build/ux-$ARCH -framework Cocoa -framework WebKit
+          done
+          lipo -create build/ux-arm64 build/ux-x86_64 -output "$APP/Contents/MacOS/Unstable UX"
+          cp Info.plist "$APP/Contents/Info.plist"
+          cp offline.html icon.png "$APP/Contents/Resources/"
+          # app icon
+          mkdir -p build/AppIcon.iconset
+          for S in 16 32 128 256 512; do
+            sips -z $S $S icon-mac.png --out build/AppIcon.iconset/icon_${S}x${S}.png >/dev/null
+            sips -z $((S*2)) $((S*2)) icon-mac.png --out build/AppIcon.iconset/icon_${S}x${S}@2x.png >/dev/null
+          done
+          iconutil -c icns build/AppIcon.iconset -o "$APP/Contents/Resources/AppIcon.icns"
+          # ad-hoc signature (no Apple account): required for the app to run on Apple silicon
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --verbose "$APP"
+          lipo -info "$APP/Contents/MacOS/Unstable UX"
+
+      - name: Make the .dmg
+        run: |
+          mkdir -p build/dmg
+          cp -R "build/Unstable UX.app" build/dmg/
+          ln -s /Applications build/dmg/Applications
+          hdiutil create -volname "Unstable UX" -srcfolder build/dmg -ov -format UDZO "build/Unstable UX.dmg"
+          ls -la build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Unstable-UX-dmg
+          path: mac-app/build/Unstable UX.dmg
+
+      - name: Publish to the "mac-latest" release (easy download link)
+        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="Build from $(git rev-parse --short HEAD) on $(date -u '+%Y-%m-%d %H:%M UTC'). First launch: open it once, then System Settings > Privacy & Security > Open Anyway."
+          gh release view mac-latest >/dev/null 2>&1 || gh release create mac-latest --title "Unstable UX for Mac" --notes "$NOTES" --prerelease
+          gh release edit mac-latest --notes "$NOTES"
+          gh release upload mac-latest "build/Unstable UX.dmg" --clobber

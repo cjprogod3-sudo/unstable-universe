@@ -1910,3 +1910,14 @@ html.who-open { overflow: hidden; }
 .since-card.quiet strong { color: var(--soft); }
 .avatar.who-mini { display: grid; place-items: center; background: radial-gradient(80% 80% at 30% 20%, color-mix(in srgb, var(--c) 70%, #fff), var(--c) 60%, color-mix(in srgb, var(--c) 55%, #000)); border-radius: 30%; }
 .avatar.who-mini img { width: 64%; height: 64%; image-rendering: pixelated; }
+
+/* ---------- Performance: video in front ----------
+   While a video covers the screen, the page behind it can't be seen, so skip the expensive
+   full-screen blur and the endless glow animation behind it. */
+html.video-full dialog::backdrop { background: #000 !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html.video-covering .ambient, html.video-full .ambient { animation: none !important; }
+html.video-full #cursorLight { display: none !important; }
+/* ---------- iPhone/iPad app ----------
+   Installing and web-push alerts are for the website; the app is already installed. */
+html.in-app #appPanel, html.in-app #installDialog { display: none !important; }
+html.in-app { -webkit-tap-highlight-color: transparent; }

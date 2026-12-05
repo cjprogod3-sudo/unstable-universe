@@ -1,0 +1,79 @@
+# Builds the iPhone/iPad app (ios-app/) on a GitHub Mac and publishes an unsigned .ipa.
+# Install it with Sideloadly (it signs the app with an Apple ID while installing).
+# Runs when the app's files change, or by hand: Actions tab > "iPhone & iPad app" > Run workflow.
+name: iPhone & iPad app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, claude/ios-app]
+    paths: ['ios-app/**', '.github/workflows/ios.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-app
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: ios-app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ios-app/package-lock.json
+
+      - name: Use the newest Xcode on the runner
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -1)
+          echo "Using $XCODE"
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+
+      - name: Install Capacitor and copy the app files into the Xcode project
+        run: |
+          npm ci
+          npx cap sync ios
+
+      - name: Build (unsigned)
+        run: |
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tail -40
+          test -d build/Build/Products/Release-iphoneos/App.app
+
+      - name: Package the .ipa
+        run: |
+          mkdir -p out/Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app out/Payload/
+          cd out && zip -qry "Unstable UX.ipa" Payload && ls -la
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Unstable-UX-ipa
+          path: ios-app/out/Unstable UX.ipa
+
+      - name: Publish to the "ios-latest" release (easy download link)
+        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="Unsigned build from $(git rev-parse --short HEAD) on $(date -u '+%Y-%m-%d %H:%M UTC'). Install with Sideloadly."
+          gh release view ios-latest >/dev/null 2>&1 || gh release create ios-latest --title "Unstable UX for iPhone & iPad" --notes "$NOTES" --prerelease
+          gh release edit ios-latest --notes "$NOTES"
+          gh release upload ios-latest "out/Unstable UX.ipa" --clobber
