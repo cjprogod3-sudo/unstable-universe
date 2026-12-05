@@ -551,10 +551,26 @@ function fieldTick(now) {
   }
   paintItems(now);
   drawEffects(dt);
-  if (!document.hidden && (floating || moving || field.sparks.length || field.rings.length)) field.frame = requestAnimationFrame(fieldTick);
+  if (!document.hidden && !videoCovering() && (floating || moving || field.sparks.length || field.rings.length)) field.frame = requestAnimationFrame(fieldTick);
   else field.last = 0;
 }
-function ensureFieldLoop() { if (!field.frame && !document.hidden) field.frame = requestAnimationFrame(fieldTick); }
+function ensureFieldLoop() { if (!field.frame && !document.hidden && !videoCovering()) field.frame = requestAnimationFrame(fieldTick); }
+/* Performance: while a video fills the screen (fullscreen, or the player open as a modal over the page),
+   nothing behind it is visible, so the floating items stop. Otherwise every frame (up to 280 per second
+   on fast monitors) moved them under the player's blurred backdrop and the browser re-blurred the whole
+   screen each time, which made fullscreen video stutter. */
+function videoCovering() {
+  if (document.fullscreenElement || document.webkitFullscreenElement) return true;
+  const player = document.getElementById('playerDialog');
+  if (!player?.open || player.classList.contains('mini')) return false;
+  try { return player.matches(':modal') || player.classList.contains('fake-full'); } catch { return player.classList.contains('fake-full'); }
+}
+function syncVideoCover() {
+  document.documentElement.classList.toggle('video-covering', videoCovering());
+  document.documentElement.classList.toggle('video-full', Boolean(document.fullscreenElement || document.webkitFullscreenElement) || Boolean(document.getElementById('playerDialog')?.classList.contains('fake-full')));
+  ensureFieldLoop();
+}
+['fullscreenchange', 'webkitfullscreenchange'].forEach(type => document.addEventListener(type, syncVideoCover));
 
 function itemSound(entry, strength = 1) {
   const bus = audio.bus();
@@ -1760,12 +1776,14 @@ function enterFakeFullscreen() {
   document.documentElement.classList.add('fake-full-lock');
   lockLandscape();
   wake();
+  syncVideoCover();
 }
 function exitFakeFullscreen() {
   playerDialog.classList.remove('fake-full');
   stage.classList.remove('is-full');
   document.documentElement.classList.remove('fake-full-lock');
   try { screen.orientation?.unlock?.(); } catch { /* ignore */ }
+  syncVideoCover();
 }
 function toggleFullscreen() {
   if (playerDialog.classList.contains('fake-full')) { exitFakeFullscreen(); return; }
@@ -2048,6 +2066,7 @@ function showPlayerDialog(mode = 'modal') {
   $('#theaterButton').setAttribute('aria-pressed', String(settings.theater));
   $('#vTheater').setAttribute('aria-pressed', String(settings.theater));
   $('#miniButton').querySelector('span').textContent = mode === 'mini' ? 'Expand' : 'Mini player';
+  syncVideoCover();
 }
 async function openPlayer(id, options = {}) {
   const video = getVideo(id);
@@ -2794,6 +2813,7 @@ playerDialog.addEventListener('click', event => {
   else if (target.id === 'loadComments') loadComments();
 });
 playerDialog.addEventListener('close', () => {
+  setTimeout(syncVideoCover);
   if (suppressCloseTeardown) { suppressCloseTeardown = false; return; }
   cancelAutoplay();
   teardownPlayer();
