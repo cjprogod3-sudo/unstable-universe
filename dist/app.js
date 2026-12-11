@@ -14,7 +14,9 @@ const CATALOG_META_KEY = 'unstable-universe-library-catalog-meta-v1';
 const SETTINGS_KEY = 'unstable-universe-library-settings-v1';
 const DISMISSED_KEY = 'unstable-universe-library-dismissed-new-v1';
 const DAY = 86400000;
-const NEW_BANNER_DAYS = 2;
+const NEW_BANNER_DAYS = 7; // the newest upload stays in the banner for a week (until a newer one replaces it)
+const QUALITY_LABELS = {best: 'Best', highres: '8K', hd2160: '4K', hd1440: '1440p', hd1080: '1080p', hd720: '720p', large: '480p', medium: '360p', small: '240p', tiny: '144p'};
+const QUALITY_ORDER = ['highres', 'hd2160', 'hd1440', 'hd1080', 'hd720', 'large', 'medium', 'small', 'tiny'];
 const NEW_FILTER_DAYS = 7;
 
 const CREATORS = ['Wemmbu', 'Parrot', 'Spoke', 'FlameFrags'];
@@ -94,7 +96,7 @@ function normalizeProfile(raw) {
     notes: isObject(source.notes) ? Object.fromEntries(Object.entries(source.notes).filter(([, text]) => typeof text === 'string' && text.trim()).map(([id, text]) => [id, text.slice(0, 4000)]).slice(0, 500)) : {}
   };
 }
-const defaultSettings = () => ({preset: 'balanced', transitions: true, sound: true, volume: 0.5, theater: false, sidebar: 'open', storyline: false, autoplay: true, videoVolume: 80, videoMuted: false, captions: false, speed: 1});
+const defaultSettings = () => ({preset: 'balanced', transitions: true, sound: true, volume: 0.5, theater: false, sidebar: 'open', storyline: false, autoplay: true, videoVolume: 80, videoMuted: false, captions: false, speed: 1, quality: 'best'});
 function normalizeSettings(raw) {
   const source = isObject(raw) ? raw : {};
   return {
@@ -109,7 +111,8 @@ function normalizeSettings(raw) {
     videoVolume: clamp(Number.isFinite(Number(source.videoVolume)) ? Number(source.videoVolume) : 80, 0, 100),
     videoMuted: Boolean(source.videoMuted),
     captions: Boolean(source.captions),
-    speed: [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].includes(Number(source.speed)) ? Number(source.speed) : 1
+    speed: [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].includes(Number(source.speed)) ? Number(source.speed) : 1,
+    quality: QUALITY_LABELS[source.quality] ? source.quality : 'best'
   };
 }
 
@@ -970,20 +973,21 @@ function uploadedAgo(video) {
 function dismissedNew() { const list = safeRead(DISMISSED_KEY, []); return Array.isArray(list) ? list : []; }
 function renderNewBanner() {
   const banner = $('#newBanner');
-  const dismissed = dismissedNew();
-  const fresh = videos.filter(video => isNewUpload(video, NEW_BANNER_DAYS)).sort((a, b) => byDate(b) - byDate(a));
-  const lead = fresh.find(video => !dismissed.includes(video.id) && statusFor(video) !== 'Watched');
-  if (!lead) { banner.hidden = true; banner.innerHTML = ''; return; }
+  // Only the newest upload, for a week after it came out. A newer upload replaces it straight away.
+  const lead = videos.reduce((best, video) => (byDate(video) > byDate(best || {}) ? video : best), null);
+  const age = lead ? Date.now() - byDate(lead) : Infinity;
+  if (!lead || age > NEW_BANNER_DAYS * DAY || age < -3600000 || dismissedNew().includes(lead.id)) { banner.hidden = true; banner.innerHTML = ''; return; }
   const theme = themes[lead.creator] || themes.Other;
-  const others = fresh.length - 1;
+  const watched = statusFor(lead) === 'Watched';
+  const daysLeft = Math.max(1, Math.ceil((NEW_BANNER_DAYS * DAY - age) / DAY));
   banner.style.setProperty('--card-rgb', theme.rgb);
-  banner.innerHTML = `<div class="new-banner-art"><img src="${escapeHTML(lead.thumbnail || `https://i.ytimg.com/vi/${lead.id}/hqdefault.jpg`)}" alt=""><span class="duration-badge">${escapeHTML(lead.length || '')}</span></div>
+  banner.innerHTML = `<div class="new-banner-art"><img src="${escapeHTML(lead.thumbnail || `https://i.ytimg.com/vi/${lead.id}/hqdefault.jpg`)}" alt="" decoding="async"><span class="duration-badge">${escapeHTML(lead.length || '')}</span></div>
     <div class="new-banner-copy">
-      <p class="new-kicker"><span class="new-dot"></span>Uploaded ${uploadedAgo(lead)}</p>
-      <h2 class="new-headline">New Unstable video!</h2>
+      <p class="new-kicker"><span class="new-dot"></span>Uploaded ${uploadedAgo(lead)}${watched ? ' · Watched' : ''}</p>
+      <h2 class="new-headline">${watched ? 'Newest Unstable video' : 'New Unstable video!'}</h2>
       <p class="new-title">${escapeHTML(lead.title)}</p>
       <p class="new-meta"><img src="${item(lead.creator)}" alt="">${escapeHTML(lead.creator)} · ${escapeHTML(lead.date || '')}</p>
-      <div class="new-actions"><button class="primary-action" type="button" data-play="${lead.id}">Watch now</button>${others > 0 ? `<button class="quiet-action" type="button" data-shelf-filter="New uploads">See all ${fresh.length} new uploads</button>` : ''}<button class="text-button" type="button" data-dismiss-new="${lead.id}">Dismiss</button></div>
+      <div class="new-actions"><button class="primary-action" type="button" data-play="${lead.id}">${watched ? 'Watch again' : 'Watch now'}</button><button class="text-button" type="button" data-dismiss-new="${lead.id}" title="Stays here ${daysLeft} more day${daysLeft === 1 ? '' : 's'} unless a newer video comes out">Dismiss</button></div>
     </div>`;
   banner.hidden = false;
 }
@@ -1733,6 +1737,28 @@ function stepSpeed(direction) {
   const next = rates[clamp(index + direction, 0, rates.length - 1)];
   if (next && next !== current) setSpeed(next);
 }
+/* Video quality: "Best" picks the highest the video has; a fixed choice uses that or the next one below it.
+   YouTube only lists the qualities once a video starts, so it's applied when playback begins. */
+let qualityApplied = false;
+function applyQuality(player = youtubePlayer) {
+  try {
+    const levels = (player?.getAvailableQualityLevels?.() || []).filter(level => QUALITY_ORDER.includes(level));
+    if (!levels.length) return false;
+    levels.sort((a, b) => QUALITY_ORDER.indexOf(a) - QUALITY_ORDER.indexOf(b));
+    const want = settings.quality || 'best';
+    const pick = want === 'best' ? levels[0] : (levels.find(level => QUALITY_ORDER.indexOf(level) >= QUALITY_ORDER.indexOf(want)) || levels[levels.length - 1]);
+    player.setPlaybackQualityRange?.(pick, pick);
+    player.setPlaybackQuality?.(pick);
+    return true;
+  } catch { return false; }
+}
+function setQuality(level) {
+  settings.quality = QUALITY_LABELS[level] ? level : 'best';
+  saveSettings();
+  applyQuality();
+  toast(`Quality: ${QUALITY_LABELS[settings.quality]}`);
+  renderMenu();
+}
 function renderMenu() {
   const rates = youtubePlayer?.getAvailablePlaybackRates?.() || [0.5, 0.75, 1, 1.25, 1.5, 2];
   const current = youtubePlayer?.getPlaybackRate?.() || 1;
@@ -1740,7 +1766,7 @@ function renderMenu() {
     <label class="side-toggle"><span>Captions</span><input type="checkbox" data-menu="captions" ${settings.captions ? 'checked' : ''} /></label>
     <label class="side-toggle"><span>Auto-play next</span><input type="checkbox" data-menu="autoplay" ${settings.autoplay ? 'checked' : ''} /></label>
     <label class="side-toggle"><span>Storyline order</span><input type="checkbox" data-menu="storyline" ${settings.storyline ? 'checked' : ''} /></label>
-    <p class="v-menu-note">Video quality is chosen automatically by YouTube.</p>`;
+    <p class="v-menu-label">Quality${youtubePlayer?.getPlaybackQuality?.() && QUALITY_LABELS[youtubePlayer.getPlaybackQuality()] ? ` <span class="v-menu-now">now ${QUALITY_LABELS[youtubePlayer.getPlaybackQuality()]}</span>` : ''}</p><div class="v-speeds">${['best', ...((youtubePlayer?.getAvailableQualityLevels?.() || []).filter(level => QUALITY_ORDER.includes(level)).sort((a, b) => QUALITY_ORDER.indexOf(a) - QUALITY_ORDER.indexOf(b)))].map(level => `<button type="button" data-quality="${level}" aria-pressed="${(settings.quality || 'best') === level}">${QUALITY_LABELS[level]}</button>`).join('')}</div>`;
 }
 function toggleMenu(force) {
   const open = typeof force === 'boolean' ? force : $('#vMenu').hidden;
@@ -1914,7 +1940,7 @@ $('#vMute').addEventListener('click', toggleMute);
 $('#vVolume').addEventListener('input', event => setVideoVolume(Number(event.target.value)));
 $('#vCC').addEventListener('click', () => setCaptions(!settings.captions));
 $('#vSettings').addEventListener('click', event => { event.stopPropagation(); toggleMenu(); });
-$('#vMenu').addEventListener('click', event => { event.stopPropagation(); const speed = event.target.closest('[data-speed]'); if (speed) setSpeed(Number(speed.dataset.speed)); });
+$('#vMenu').addEventListener('click', event => { event.stopPropagation(); const speed = event.target.closest('[data-speed]'); if (speed) setSpeed(Number(speed.dataset.speed)); const quality = event.target.closest('[data-quality]'); if (quality) setQuality(quality.dataset.quality); });
 $('#vMenu').addEventListener('change', event => {
   const key = event.target.dataset.menu;
   if (key === 'captions') setCaptions(event.target.checked);
@@ -2091,6 +2117,7 @@ async function openPlayer(id, options = {}) {
     const YT = await loadYouTubeAPI();
     if (activeVideoId !== id || !playerDialog.open) return;
     $('#playerMount').innerHTML = '<div id="youtubePlayer"></div>';
+    qualityApplied = false;
     youtubePlayer = new YT.Player('youtubePlayer', {
       videoId: id,
       host: 'https://www.youtube-nocookie.com',
@@ -2117,6 +2144,7 @@ async function openPlayer(id, options = {}) {
             $('#resumeNote').hidden = false;
           }
           applyVolume();
+          applyQuality(event.target);
           if (settings.speed && settings.speed !== 1) { try { event.target.setPlaybackRate(settings.speed); } catch { /* unsupported */ } }
           if (settings.captions) setCaptions(true);
           event.target.playVideo();
@@ -2128,6 +2156,7 @@ async function openPlayer(id, options = {}) {
         },
         onStateChange: event => {
           if (activeVideoId !== id) return;
+          if (event.data === YT.PlayerState.PLAYING && !qualityApplied) qualityApplied = applyQuality(event.target);
           updateControls();
           wake();
           if (event.data === YT.PlayerState.ENDED) {
@@ -2711,13 +2740,21 @@ drawerQuery.addEventListener?.('change', applySidebarState);
 /* Real refraction through the glass where the browser supports SVG backdrop filters (Chrome, Edge). */
 if (navigator.userAgentData?.brands?.some(brand => /Chromium/.test(brand.brand)) && !/Mobile|Android/.test(navigator.userAgent)) document.documentElement.classList.add('lg-refract');
 /* Liquid-glass specular highlight follows the pointer on the surface under it. */
+/* At most once per frame, and only for the surface under the pointer (high-refresh mice fire this 500-1000 times a second). */
+let specularEvent = null, specularFrame = 0;
 document.addEventListener('pointermove', event => {
   if (event.pointerType !== 'mouse' || document.body.dataset.fx === 'minimal') return;
-  const surface = event.target instanceof Element && event.target.closest('.video-card, .lg, .new-banner, .shelf-card, .side-row, .lib-card2, .lib-tile, .who-tile');
-  if (!surface) return;
-  const rect = surface.getBoundingClientRect();
-  surface.style.setProperty('--mx', `${((event.clientX - rect.left) / rect.width * 100).toFixed(1)}%`);
-  surface.style.setProperty('--my', `${((event.clientY - rect.top) / rect.height * 100).toFixed(1)}%`);
+  specularEvent = event;
+  if (specularFrame) return;
+  specularFrame = requestAnimationFrame(() => {
+    specularFrame = 0;
+    const e = specularEvent;
+    const surface = e.target instanceof Element && e.target.closest('.video-card, .lg, .new-banner, .shelf-card, .side-row, .lib-card2, .lib-tile, .who-tile');
+    if (!surface) return;
+    const rect = surface.getBoundingClientRect();
+    surface.style.setProperty('--mx', `${((e.clientX - rect.left) / rect.width * 100).toFixed(1)}%`);
+    surface.style.setProperty('--my', `${((e.clientY - rect.top) / rect.height * 100).toFixed(1)}%`);
+  });
 }, {passive: true});
 function handleCardClick(event) {
   const button = event.target.closest('button');

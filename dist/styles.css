@@ -1782,7 +1782,8 @@ body[data-fx="minimal"] .liquid-blobs { display: none; }
   transition: background .12s linear;
 }
 /* real refraction on the big surfaces (Chromium desktop only; everyone else keeps the blur) */
-html.lg-refract body:not([data-fx="minimal"]) :is(.topbar, .sidebar, .hero-shell, .featured-inner, .lib-hero2, .saved-hero, .wk-hero, .scene-hero) {
+/* Cinematic only, and never on the bars that stay on screen while you scroll (re-refracting them every frame lagged) */
+html.lg-refract body[data-fx="cinematic"] :is(.hero-shell, .featured-inner, .lib-hero2, .saved-hero, .wk-hero, .scene-hero) {
   -webkit-backdrop-filter: url(#lgRefract) blur(18px) saturate(210%) brightness(1.08);
   backdrop-filter: url(#lgRefract) blur(18px) saturate(210%) brightness(1.08);
 }
@@ -1910,3 +1911,21 @@ html.who-open { overflow: hidden; }
 .since-card.quiet strong { color: var(--soft); }
 .avatar.who-mini { display: grid; place-items: center; background: radial-gradient(80% 80% at 30% 20%, color-mix(in srgb, var(--c) 70%, #fff), var(--c) 60%, color-mix(in srgb, var(--c) 55%, #000)); border-radius: 30%; }
 .avatar.who-mini img { width: 64%; height: 64%; image-rendering: pixelated; }
+
+/* ---------- speed on PC (Dec 2026) ----------
+   Blurring what's behind a surface is the most expensive thing a page can ask of the GPU. With 166 cards, each with
+   three blurred badges, scrolling re-blurred hundreds of areas every frame. Cards and their badges now use solid
+   tinted glass (same look, no live blur); the big surfaces (top bar, sidebar, dialogs, banner) keep the real blur. */
+.video-card, .shelf-card, .lib-card2, .lib-tile, .tl-card { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.video-card, .shelf-card { --lg-tint: rgba(15, 21, 37, .82); }
+:is(.video-card, .shelf-card, .lib-card2, .lib-tile, .recap-card) :is(.episode-order, .duration-badge, .video-status, .play-glyph, .card-action, .quiet-action, .icon-action, .recap-play, .scene-play) {
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+:is(.video-card, .shelf-card) :is(.episode-order, .duration-badge, .video-status) { background: rgba(6, 10, 18, .78); }
+:is(.video-card, .shelf-card) .play-glyph { background: rgba(4, 8, 16, .72); }
+:is(.video-card, .shelf-card) :is(.card-action, .quiet-action) { background: linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.05)), rgba(14, 20, 34, .6); }
+/* the pointer highlight snaps instead of animating, so moving the mouse doesn't repaint every card it crosses */
+.video-card:before, .shelf-card:before, .lg:before, .glass-card:before { transition: none; }
+/* glowing background lights get their own layer, so the blur over them isn't recomputed from scratch */
+.ambient, .theme-wash, .cursor-light { will-change: transform; contain: strict; }
+.v-menu-now { margin-left: 6px; color: var(--muted); font-weight: 600; text-transform: none; letter-spacing: 0; }
