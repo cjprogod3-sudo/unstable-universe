@@ -224,3 +224,10 @@ Keep the site premium rather than cluttered:
 - **Calendar**: "since last upload" card per creator, live; clicking jumps to that day.
 - **Iron rating glitch**: tier effects shook `<body>` (fixed bars jumped) and iron particles reused the `.shard` class (the rating buttons' styles). Both fixed (`layer.animate`, `.tp-shard`).
 - **Liquid glass**: flowing color blobs behind the glass (`.liquid-blobs`), wetter rim and caustic shading, spring "jelly" press, and real SVG backdrop refraction (`#lgRefract`) on the big surfaces in desktop Chromium (`html.lg-refract`).
+
+## Round 10: quality, newest-video banner, speed on PC (Claude, Dec 2026)
+
+- **Video quality**: the player menu has a Quality row (Best, then the levels the video offers). `settings.quality` (default `best`) is applied with `setPlaybackQualityRange` + `setPlaybackQuality` on ready and when playback first starts (YouTube only lists levels once a video plays). A fixed choice uses that level or the next one below it.
+- **New-video banner**: shows only the single newest upload, for 7 days from its upload time (`NEW_BANNER_DAYS = 7`, measured from now, not from the last refresh). A newer upload replaces it immediately. It no longer hides once watched (it says "Watch again"); Dismiss still hides it. The "New uploads" filter is unchanged (7 days).
+- **Speed**: cards, shelf cards and their badges/buttons no longer use `backdrop-filter` (solid tinted glass instead); the big surfaces keep the live blur. SVG refraction is Cinematic-only and never on the fixed top bar/sidebar. The pointer highlight updates at most once per frame and doesn't animate. Background light layers get `will-change`/`contain`. Service worker cache bumped to `uux-v6`.
+- **Windows app**: `Unstable Universe.exe` (Go + WebView2) opens the live site in its own window; source kept outside this repo.
