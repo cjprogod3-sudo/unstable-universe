@@ -224,3 +224,12 @@ Keep the site premium rather than cluttered:
 - **Calendar**: "since last upload" card per creator, live; clicking jumps to that day.
 - **Iron rating glitch**: tier effects shook `<body>` (fixed bars jumped) and iron particles reused the `.shard` class (the rating buttons' styles). Both fixed (`layer.animate`, `.tp-shard`).
 - **Liquid glass**: flowing color blobs behind the glass (`.liquid-blobs`), wetter rim and caustic shading, spring "jelly" press, and real SVG backdrop refraction (`#lgRefract`) on the big surfaces in desktop Chromium (`html.lg-refract`).
+
+## Round 14: mobile polish and speed (Claude, Dec 2026)
+
+From a phone/iPad audit (iPhone 390×844, Android 360×740, iPhone sideways 844×390, iPad 820×1180):
+- **Video grid draws in batches** (`paintGrid` / `growGrid`, 24 at a time via an IntersectionObserver sentinel). Re-rendering with the same filters keeps the cards already shown and swaps only the changed cards (`gridHTML` diff), so favoriting or rating far down never moves the page. Home went from ~7,500 elements / 1,039 backdrop-blur layers to ~1,800 / 85.
+- Small parts inside video cards no longer use `backdrop-filter` (tinted instead). Library/timeline/saved items use `content-visibility: auto` (not video cards: their re-render would shift the scroll). Phones/tablets get 2 moving color blobs without shape morphing.
+- iOS: text inputs and selects are 16px on touch screens (no zoom-in); dialogs use `100dvh` heights; the open drawer locks page scroll; safe-area padding in landscape.
+- Player: fits a sideways phone (video width from `100dvh`, compact header, extra buttons hidden); speed/captions menu keeps inside the video or, when the video is under 300px tall, becomes a bottom panel moved onto the dialog itself (the video box clips fixed children). Tapping elsewhere closes it.
+- Hotbar only on the Videos view. Touch-sized targets (rating tiers 36px, hotbar hint, close buttons, Who's watching checkbox, Library chips). No sticky `:hover` lifts on touch screens; keyboard hints hidden there. Calendar "since" cards 2 per row on phones.

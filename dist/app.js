@@ -1107,6 +1107,51 @@ function renderShelves() {
   $('#shelfZone').innerHTML = rows.join('');
   $('#shelfZone').hidden = !rows.length;
 }
+/* The video grid draws 24 cards at a time and adds more as you scroll toward the end,
+   instead of all 163 at once (that was thousands of elements and blur layers on phones).
+   Re-rendering with the same filters keeps however many were already showing, so liking
+   or rating a card far down the page never jumps you back to the top. */
+const GRID_BATCH = 24;
+let gridList = [];
+let gridShown = 0;
+let gridSig = '';
+let gridHTML = [];
+const gridSentinel = document.createElement('div');
+gridSentinel.className = 'grid-sentinel';
+gridSentinel.setAttribute('aria-hidden', 'true');
+$('#videoGrid').after(gridSentinel);
+const gridObserver = 'IntersectionObserver' in window ? new IntersectionObserver(entries => { if (entries.some(entry => entry.isIntersecting)) growGrid(); }, {rootMargin: '1400px 0px'}) : null;
+gridObserver?.observe(gridSentinel);
+function sentinelNear() { const rect = gridSentinel.getBoundingClientRect(); return rect.top < innerHeight + 1400 && rect.bottom > -1400; }
+function paintGrid(found) {
+  const sig = `${JSON.stringify(filters)}|${found.length}|${found[0]?.id || ''}|${found[found.length - 1]?.id || ''}`;
+  const keep = sig === gridSig ? gridShown : 0;
+  gridSig = sig;
+  gridList = found;
+  gridShown = gridObserver ? Math.min(found.length, Math.max(GRID_BATCH, keep)) : found.length;
+  const markup = found.slice(0, gridShown).map(cardMarkup);
+  const grid = $('#videoGrid');
+  if (keep && grid.children.length === markup.length && gridHTML.length === markup.length) {
+    // same list: only swap the cards that changed, so nothing moves on screen
+    markup.forEach((html, index) => {
+      if (html === gridHTML[index]) return;
+      const holder = document.createElement('template');
+      holder.innerHTML = html;
+      grid.children[index].replaceWith(holder.content);
+    });
+  } else grid.innerHTML = markup.join('');
+  gridHTML = markup;
+  if (gridShown < found.length) requestAnimationFrame(() => { if (sentinelNear()) growGrid(); });
+}
+function growGrid() {
+  if (gridShown >= gridList.length || currentView !== 'home') return;
+  const next = gridList.slice(gridShown, gridShown + GRID_BATCH);
+  gridShown += next.length;
+  const markup = next.map(cardMarkup);
+  gridHTML.push(...markup);
+  $('#videoGrid').insertAdjacentHTML('beforeend', markup.join(''));
+  if (gridShown < gridList.length) requestAnimationFrame(() => { if (sentinelNear()) growGrid(); });
+}
 function renderLibrary(options = {}) {
   syncTheme(options.animate);
   renderFilters();
@@ -1119,7 +1164,7 @@ function renderLibrary(options = {}) {
   renderEmpty();
   $('#emptyState').hidden = Boolean(found.length || (loading && !videos.length));
   if (!videos.length && loading) renderSkeletons();
-  else $('#videoGrid').innerHTML = found.map(cardMarkup).join('');
+  else paintGrid(found);
   renderShelves();
   renderNewBanner();
   renderAnnouncement();
@@ -1746,6 +1791,22 @@ function toggleMenu(force) {
   const open = typeof force === 'boolean' ? force : $('#vMenu').hidden;
   if (open) renderMenu();
   $('#vMenu').hidden = !open;
+  if (open) {
+    // keep the whole menu inside the video (and the screen); it scrolls if there isn't room
+    // on a small video the menu opens as a panel from the bottom of the screen instead
+    const menu = $('#vMenu');
+    menu.style.maxHeight = '';
+    const sheet = stage.getBoundingClientRect().height < 300 && !stage.classList.contains('is-full') && !fullscreenElement();
+    menu.classList.toggle('sheet', sheet);
+    // as a panel it lives on the player itself (the video box would clip it)
+    if (sheet && menu.parentNode !== playerDialog) playerDialog.append(menu);
+    if (!sheet && menu.parentNode === playerDialog) $('#vSettings').after(menu);
+    if (!menu.classList.contains('sheet')) {
+      const top = Math.max(stage.getBoundingClientRect().top, 0) + 8;
+      const room = menu.getBoundingClientRect().bottom - top;
+      if (room > 0 && room < menu.scrollHeight) menu.style.maxHeight = `${Math.max(120, room)}px`;
+    }
+  }
   $('#vSettings').setAttribute('aria-expanded', String(open));
   stage.classList.toggle('menu-open', open);
 }
@@ -1914,6 +1975,8 @@ $('#vMute').addEventListener('click', toggleMute);
 $('#vVolume').addEventListener('input', event => setVideoVolume(Number(event.target.value)));
 $('#vCC').addEventListener('click', () => setCaptions(!settings.captions));
 $('#vSettings').addEventListener('click', event => { event.stopPropagation(); toggleMenu(); });
+// tapping anywhere else on the player closes the menu (it may sit outside the video as a panel)
+playerDialog.addEventListener('click', event => { if (!$('#vMenu').hidden && !event.target.closest('#vMenu, #vSettings')) toggleMenu(false); });
 $('#vMenu').addEventListener('click', event => { event.stopPropagation(); const speed = event.target.closest('[data-speed]'); if (speed) setSpeed(Number(speed.dataset.speed)); });
 $('#vMenu').addEventListener('change', event => {
   const key = event.target.dataset.menu;

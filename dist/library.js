@@ -792,7 +792,7 @@ function renderLibraryShell(mode) {
           <button class="quiet-action compact" id="libUpdate" type="button" ${isAdmin ? '' : 'hidden'}><img src="${ITEM_ROOT}ender_eye.png" alt="">Update from wiki</button>
         </div>
       </div>
-      <label class="lib-search2"><span aria-hidden="true">⌕</span><input id="libSearch" type="search" placeholder="Search ${total || ''} pages: characters, items, places, events…" autocomplete="off" aria-label="Search the library" value="${escapeHTML(libState.q)}" /></label>
+      <label class="lib-search2"><span aria-hidden="true">⌕</span><input id="libSearch" type="search" placeholder="${innerWidth < 560 ? `Search ${total || ''} pages…` : `Search ${total || ''} pages: characters, items, places, events…`}" autocomplete="off" aria-label="Search the library" value="${escapeHTML(libState.q)}" /></label>
       <nav class="lib-modes" aria-label="Library sections">
         <a href="#/library" class="${mode === 'browse' ? 'active' : ''}" ${mode === 'browse' ? 'aria-current="page"' : ''}><img src="${ITEM_ROOT}book.png" alt="">Browse</a>
         ${data.history ? `<a href="#/library/timeline" class="${mode === 'timeline' ? 'active' : ''}" ${mode === 'timeline' ? 'aria-current="page"' : ''}><img src="${ITEM_ROOT}clock_00.png" alt="">Timeline</a>` : ''}
