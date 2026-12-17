@@ -1910,3 +1910,136 @@ html.who-open { overflow: hidden; }
 .since-card.quiet strong { color: var(--soft); }
 .avatar.who-mini { display: grid; place-items: center; background: radial-gradient(80% 80% at 30% 20%, color-mix(in srgb, var(--c) 70%, #fff), var(--c) 60%, color-mix(in srgb, var(--c) 55%, #000)); border-radius: 30%; }
 .avatar.who-mini img { width: 64%; height: 64%; image-rendering: pixelated; }
+
+/* ==========================================================================
+   Round 14: mobile polish (from the Dec 2026 phone/iPad audit)
+   ========================================================================== */
+/* 1. iPhone Safari zooms into any text box under 16px and stays zoomed. */
+@media (hover: none) and (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea { font-size: 16px !important; }
+}
+
+/* 2. Dialogs sized with the *visible* screen height, so Safari's toolbar can't hide their bottom. */
+@supports (height: 100dvh) {
+  .player-dialog, .settings-dialog, .calendar-dialog, .vault-dialog, .admin-dialog, .lib-page-dialog { max-height: calc(100dvh - 32px); }
+  .player-dialog.theater .vstage { max-height: calc(100dvh - 150px); }
+  .wk-side { max-height: calc(100dvh - 100px); }
+  .lib-toc { max-height: calc(100dvh - 120px); }
+  .tier-fx { height: 100dvh; }
+  body { min-height: 100dvh; }
+}
+
+/* 3. The open sidebar drawer keeps scrolling to itself; the page underneath stays put. */
+html:has(body.drawer-open), body.drawer-open { overflow: hidden; }
+body.drawer-open { touch-action: none; }
+body.drawer-open .sidebar, body.drawer-open .side-scroll { touch-action: pan-y; overscroll-behavior: contain; }
+
+/* 4. The hotbar is for the Videos page (its slots are creator filters); elsewhere it only covered text. */
+body:not([data-view="home"]) :is(.hotbar, .hotbar-hint) { display: none !important; }
+
+/* 5. iPhone sideways: keep content clear of the notch and the rounded corners. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .app-shell { padding-left: max(var(--gap), env(safe-area-inset-left)); padding-right: max(var(--gap), env(safe-area-inset-right)); }
+  body.drawer-open .sidebar, body[data-sidebar="drawer"] .sidebar { left: max(var(--gap), env(safe-area-inset-left)); }
+  .hotbar { bottom: max(10px, env(safe-area-inset-bottom)); }
+}
+
+/* 6. Sideways phone: the whole player (video + controls) fits on one screen. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .player-dialog { width: calc(100% - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)); padding: 8px; border-radius: 20px; }
+  .player-dialog:not(.mini):not(.fake-full) .pl-head { margin-bottom: 6px; gap: 8px; }
+  .player-dialog:not(.mini):not(.fake-full) .pl-head h2 { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .player-dialog:not(.mini):not(.fake-full) .pl-head .pl-meta, .player-dialog:not(.mini):not(.fake-full) .pl-head .dialog-kicker { display: none; }
+  .player-dialog:not(.mini):not(.fake-full) .pl-head .tool-button { height: 32px; padding: 0 10px; }
+  .player-dialog:not(.mini):not(.fake-full) .vstage { width: min(100%, calc((100dvh - 104px) * 16 / 9)); margin-inline: auto; }
+  .player-dialog.mini { width: min(300px, 40vw) !important; }
+}
+/* the speed / captions menu never runs off the video: it scrolls inside it instead */
+.v-menu { overflow-y: auto; overscroll-behavior: contain; }
+
+/* 7. Phone player: the video uses the full width instead of sitting inside wide margins. */
+@media (max-width: 520px) {
+  .player-dialog:not(.mini):not(.fake-full) { width: calc(100% - 12px); padding: 6px; border-radius: 22px; }
+  .player-dialog:not(.mini):not(.fake-full) .vstage { border-radius: 16px; }
+  .player-dialog:not(.mini):not(.fake-full) .pl-head { padding: 4px 4px 0; }
+}
+
+/* 8. Finger-sized targets (about 40–44px). */
+@media (hover: none) and (pointer: coarse) {
+  .shards.tiers { gap: 6px; }
+  .shard.tier { width: 36px; height: 36px; padding: 6px; }
+  .hotbar-hint { width: 120px; height: 34px; bottom: 0; }
+  .hotbar-hint:before { top: 18px; left: 36px; right: 36px; }
+  #muteToggle, .nav-tool { min-width: 40px; min-height: 40px; }
+  .player-dialog.mini .close-button, .player-dialog.mini .tool-button { min-width: 40px; min-height: 40px; }
+  .who-ask { min-height: 44px; padding: 0 12px; font-size: 14px; }
+  .who-ask input { width: 20px; height: 20px; }
+  .close-button { width: 40px; height: 40px; }
+  /* keyboard shortcuts don't exist on a touch screen */
+  .search-kbd, .nav-tool kbd, #paletteDialog kbd { display: none !important; }
+}
+
+/* 9. On touch screens a tapped card shouldn't stay "lifted" (iOS keeps :hover after a tap). */
+@media (hover: none) {
+  .video-card:hover, .lib-card2:hover, .lib-tile:hover, .shelf-card:hover, .since-card:hover, .saved-moment:hover, .side-row:hover, .rail-lib:hover { transform: none !important; }
+  .lib-card2:hover .lc-art img, .who-tile:hover .who-av img, .video-card:hover img { transform: none !important; }
+  .who-tile:hover .who-av { transform: none; box-shadow: inset 0 2px 0 rgba(255,255,255,.45), inset 0 -10px 24px rgba(0,0,0,.25), 0 14px 40px color-mix(in srgb, var(--c) 40%, transparent); }
+  .who-tile:active .who-av { transform: scale(.95); }
+}
+
+/* 10. Calendar "since last upload": two compact cards per row on phones so the month is visible. */
+@media (max-width: 560px) {
+  .cal-since { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .since-card { grid-template-columns: 22px minmax(0, 1fr); gap: 8px; padding: 8px 10px; }
+  .since-card img { width: 22px; height: 22px; }
+  .since-card strong { font-size: 15px; }
+  .since-card small { display: none; }
+}
+
+/* 11. Library on phones: wiki pictures stay a sensible size; labels wrap instead of cutting off. */
+@media (max-width: 640px) {
+  .wk-prose figure img, .wk-prose .wk-figure img { max-height: 220px; }
+  .wk-prose .wk-figure { max-width: 70%; margin-inline: auto; }
+  .lib-tile span { white-space: normal; line-height: 1.2; }
+  .lib-search2 input { font-size: 16px; }
+}
+
+/* ==========================================================================
+   Round 14: lighter rendering (same look, far less work for phones and iPads)
+   ========================================================================== */
+/* Small parts inside a video card were each blurring what's behind them (6 blur layers per card).
+   The card is already glass, so a tint looks the same and costs nothing. */
+.video-card :is(.episode-order, .duration-badge, .video-status, .play-glyph, .card-action) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.video-card :is(.episode-order, .duration-badge, .video-status) { background-color: rgba(8, 10, 20, .72); }
+.video-card .play-glyph { background-color: rgba(4, 8, 16, .66); }
+.video-card .card-action { background-color: rgba(255, 255, 255, .09); }
+/* Cards far off screen aren't painted until you scroll near them. */
+.lib-card2, .tl-item, .saved-moment { content-visibility: auto; contain-intrinsic-size: auto 300px; }
+.lib-card2 { contain-intrinsic-size: auto 300px; }
+.tl-item { contain-intrinsic-size: auto 260px; }
+.grid-sentinel { height: 1px; }
+/* The flowing color behind the glass: on phones and tablets, two blobs that only move
+   (changing their shape every frame forced the whole blurred layer to redraw constantly). */
+@media (hover: none), (max-width: 900px) {
+  .liquid-blobs { filter: blur(56px); opacity: .5; }
+  .liquid-blobs i { mix-blend-mode: normal; animation-name: blob-a; animation-duration: 40s; border-radius: 50%; }
+  .liquid-blobs i:nth-child(n+3) { display: none; }
+}
+/* Even on desktop, the shape change is now slow enough to be cheap. */
+.liquid-blobs i { will-change: transform; }
+/* small video: the speed / captions menu is a bottom panel; the video stays visible above it */
+.v-menu.sheet { position: fixed; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); top: auto; width: auto; max-height: 62dvh; z-index: 80; border-radius: 24px; padding: 18px; box-shadow: var(--lg-shadow), 0 -20px 60px rgba(0,0,0,.5); animation: sheet-up .28s cubic-bezier(.2, .9, .3, 1); }
+@keyframes sheet-up { from { transform: translateY(40px); opacity: 0; } }
+/* sideways phone: the control row fits the video (the same three extras phones already hide) */
+@media (orientation: landscape) and (max-height: 500px) {
+  #vBookmark, #vMini, #vNext { display: none; }
+  .v-row { gap: 0; }
+  .v-btn { width: 36px; height: 36px; }
+}
+@media (hover: none) and (pointer: coarse) {
+  .sidebar select { min-height: 36px; }
+  .wk-crumbs a { display: inline-flex; align-items: center; min-height: 36px; }
+  .wk-cats button { min-height: 34px; padding: 6px 12px; }
+  .wk-tabbar button { min-height: 38px; }
+  details > summary { min-height: 36px; display: flex; align-items: center; }
+}
